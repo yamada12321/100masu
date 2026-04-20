@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>100マス計算 | 無料算数ドリル</title>
+  <meta name="description" content="100マス計算が無料でできる！たし算・ひき算・かけ算・わり算の4演算、7段階の難易度でタイムを競おう。小学生から大人まで楽しめる算数トレーニングサイト。">
+  <meta property="og:title"       content="100マス計算 | 無料算数ドリル">
+  <meta property="og:description" content="たし算・ひき算・かけ算・わり算の100マス計算が無料！7段階の難易度でタイムを競おう。">
+  <meta property="og:type"        content="website">
+  <meta name="twitter:card"        content="summary">
+  <meta name="twitter:title"       content="100マス計算 | 無料算数ドリル">
+  <meta name="twitter:description" content="たし算・ひき算・かけ算・わり算の100マス計算が無料！7段階の難易度でタイムを競おう。">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── Theme ── */
+    :root {
+      --bg:       #fff5e6;
+      --surface:  #ffffff;
+      --surf2:    #f0f4ff;
+      --text:     #2d3436;
+      --sub:      #636e72;
+      --border:   #dfe6e9;
+      --shadow:   0 4px 20px rgba(0,0,0,.07);
+      --radius:   14px;
+      --c-add:    #ff6b6b;
+      --c-sub:    #a29bfe;
+      --c-mul:    #fd79a8;
+      --c-div:    #f9ca24;
+      --h-op:     #6c5ce7;
+      --h-row:    #00b894;
+      --h-col:    #0984e3;
+      --row-even: rgba(0,0,0,.025);
+    }
+    [data-theme="dark"] {
+      --bg:       #0f0e17;
+      --surface:  #1c1c2e;
+      --surf2:    #16213e;
+      --text:     #fffffe;
+      --sub:      #a7a9be;
+      --border:   #2a2a4a;
+      --shadow:   0 4px 20px rgba(0,0,0,.5);
+      --h-op:     #7c6cf5;
+      --h-row:    #00cec9;
+      --h-col:    #2980b9;
+      --row-even: rgba(255,255,255,.03);
+    }
+
+    body {
+      font-family: 'Hiragino Kaku Gothic Pro','Meiryo','YuGothic',sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      transition: background .3s, color .3s;
+      padding-bottom: 48px;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #ff6b6b, #feca57);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 12px rgba(0,0,0,.15);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    [data-theme="dark"] header { background: linear-gradient(135deg,#6c5ce7,#00b894); }
+    header h1 {
+      font-size: 1.4rem; color: #fff; font-weight: 900;
+      text-shadow: 0 1px 3px rgba(0,0,0,.2);
+    }
+    .dark-btn {
+      width: 40px; height: 40px; border-radius: 50%; border: none;
+      background: rgba(255,255,255,.3); font-size: 1.2rem; cursor: pointer;
+      transition: background .2s; display: flex; align-items: center; justify-content: center;
+    }
+    .dark-btn:hover { background: rgba(255,255,255,.5); }
+
+    /* ── Layout ── */
+    main { max-width: 720px; margin: 0 auto; padding: 16px; }
+    .card {
+      background: var(--surface); border-radius: var(--radius);
+      padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow);
+    }
+    .card-label {
+      font-size: .72rem; font-weight: 700; color: var(--sub);
+      text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px;
+    }
+
+    /* ── Op tabs ── */
+    .op-tabs { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
+    .op-btn {
+      padding: 10px 4px; border: 2.5px solid var(--border); border-radius: 10px;
+      font-size: 1.4rem; font-weight: 900; cursor: pointer;
+      background: var(--surface); color: var(--sub); transition: all .2s;
+    }
+    .op-btn:hover:not(:disabled) { border-color: #6c5ce7; }
+    .op-btn.active[data-op="+"] { background: var(--c-add); color: #fff; border-color: var(--c-add); }
+    .op-btn.active[data-op="-"] { background: var(--c-sub); color: #fff; border-color: var(--c-sub); }
+    .op-btn.active[data-op="*"] { background: var(--c-mul); color: #fff; border-color: var(--c-mul); }
+    .op-btn.active[data-op="/"] { background: var(--c-div); color: #5d4037; border-color: var(--c-div); }
+
+    /* ── Level buttons ── */
+    .lv-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 6px; }
+    .lv-btn {
+      padding: 8px 2px; border: 2px solid var(--border); border-radius: 10px;
+      font-size: .65rem; font-weight: 700; cursor: pointer;
+      background: var(--surface); color: var(--sub);
+      text-align: center; transition: all .2s; line-height: 1.5;
+    }
+    .lv-btn .lv-name  { display: block; font-size: .78rem; font-weight: 900; }
+    .lv-btn .lv-range { display: block; font-size: .55rem; color: var(--sub); margin-top: 1px; }
+    .lv-btn .lv-label { display: block; font-size: .52rem; margin-top: 2px; }
+    .lv-btn.active { background: #6c5ce7; color: #fff; border-color: #6c5ce7; }
+    .lv-btn.active .lv-range,
+    .lv-btn.active .lv-label { color: rgba(255,255,255,.8); }
+    .lv-btn.lv-off {
+      opacity: .32; cursor: not-allowed; background: var(--surf2); border-style: dashed;
+    }
+
+    /* ── Stats / Timer area ── */
+    .timer-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .timer-val {
+      font-size: 2.4rem; font-weight: 900;
+      font-variant-numeric: tabular-nums; min-width: 88px; transition: color .3s;
+    }
+    .timer-val.idle    { color: var(--text); }
+    .timer-val.running { color: #00b894; }
+    .timer-val.done    { color: #e17055; }
+    .stats-block { display: flex; gap: 16px; flex: 1; flex-wrap: wrap; min-width: 0; }
+    .stat-item { min-width: 60px; }
+    .stat-label { font-size: .7rem; color: var(--sub); display: block; line-height: 1; margin-bottom: 2px; }
+    .stat-val   { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stat-val.pv { color: #6c5ce7; }
+    .stat-val.full { color: #00b894; }
+    .ctrl-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      padding: 9px 18px; border: none; border-radius: 9px;
+      font-size: .9rem; font-weight: 700; cursor: pointer; transition: all .15s;
+    }
+    .btn:active  { transform: scale(.95); }
+    .btn:disabled { opacity: .4; cursor: not-allowed; transform: none !important; }
+    .btn-start { background: #00b894; color: #fff; }
+    .btn-check { background: #0984e3; color: #fff; }
+    .btn-reset { background: #636e72; color: #fff; }
+    .btn-start:hover:not(:disabled) { background: #00a381; }
+    .btn-check:hover:not(:disabled) { background: #0773c5; }
+    .btn-reset:hover:not(:disabled) { background: #535c60; }
+
+    /* ── Result banner ── */
+    .result-banner {
+      display: none;
+      background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+      border-radius: var(--radius); padding: 18px 20px;
+      color: #fff; text-align: center; margin-bottom: 14px;
+      animation: slideIn .35s ease;
+    }
+    .result-banner.show { display: block; }
+    .result-banner.perfect { animation: celebrate 2s ease infinite; }
+    @keyframes slideIn { from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:none} }
+    @keyframes celebrate {
+      0%,100% { background: linear-gradient(135deg,#6c5ce7,#a29bfe); }
+      33%      { background: linear-gradient(135deg,#f9ca24,#f0932b); }
+      66%      { background: linear-gradient(135deg,#00b894,#00cec9); }
+    }
+    .result-score  { font-size: 1.7rem; font-weight: 900; }
+    .result-detail { font-size: .95rem; margin-top: 4px; opacity: .9; }
+    .result-bench  {
+      margin-top: 8px; font-size: .85rem;
+      background: rgba(255,255,255,.18); border-radius: 20px;
+      padding: 4px 14px; display: inline-block;
+    }
+    .rank-form {
+      display: none; margin-top: 14px; gap: 8px;
+      justify-content: center; align-items: center; flex-wrap: wrap;
+    }
+    .rank-form.show { display: flex; }
+    .rank-form input {
+      padding: 8px 12px; border: 2px solid rgba(255,255,255,.5);
+      border-radius: 8px; background: rgba(255,255,255,.2);
+      color: #fff; font-size: 1rem; width: 180px;
+    }
+    .rank-form input::placeholder { color: rgba(255,255,255,.6); }
+    .btn-reg {
+      padding: 8px 16px; border: none; border-radius: 8px;
+      background: #fff; color: #6c5ce7; font-weight: 700; cursor: pointer; font-size: .9rem;
+    }
+    .btn-reg:hover:not(:disabled) { background: #f0eaff; }
+    .btn-reg:disabled { opacity: .6; cursor: not-allowed; }
+
+    /* ── Hint ── */
+    .hint-box {
+      font-size: .75rem; color: var(--sub); padding: 6px 12px;
+      background: var(--surf2); border-radius: 8px; margin-bottom: 10px; display: none;
+    }
+    .hint-box.show { display: block; }
+
+    /* ── Grid ── */
+    .grid-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    #grid { border-collapse: collapse; }
+    #grid td {
+      border: 1px solid var(--border); text-align: center;
+      font-weight: 700; white-space: nowrap; height: 44px; padding: 0;
+    }
+    .th-op  { background: var(--h-op);  color: #fff; font-size: 1.1rem; min-width: 40px; padding: 0 8px; }
+    .th-col { background: var(--h-col); color: #fff; padding: 0 4px; }
+    .th-row { background: var(--h-row); color: #fff; padding: 0 6px; }
+    #grid tbody tr:nth-child(even) .cell-ans { background: var(--row-even); }
+
+    /* ── Answer cell ── */
+    .cell-ans { position: relative; }
+    .cell-ans input {
+      display: block; width: 100%; height: 44px; border: none;
+      background: transparent; text-align: center;
+      font-weight: 700; font-size: .88rem; color: var(--text);
+      outline: none; -moz-appearance: textfield; padding: 0 2px;
+    }
+    .cell-ans input::-webkit-inner-spin-button,
+    .cell-ans input::-webkit-outer-spin-button { -webkit-appearance: none; }
+    .cell-ans input:focus { background: rgba(9,132,227,.07); }
+    .cell-ans.locked input { pointer-events: none; }
+
+    /* ── Correct: 赤丸 ── */
+    .cell-ans.correct { background: #e8f5e9 !important; }
+    .cell-ans.correct::after {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border: 3px solid #e74c3c;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .cell-ans.correct input {
+      pointer-events: none;
+      color: #2d6a4f;
+      font-size: .78rem;
+    }
+    [data-theme="dark"] .cell-ans.correct { background: rgba(56,142,60,.3) !important; }
+
+    /* ── Wrong: orange bg + red text ── */
+    .cell-ans.wrong { background: #fff3e0 !important; }
+    .cell-ans.wrong input {
+      pointer-events: none;
+      color: #c0392b;
+      font-weight: 900;
+      font-size: .75rem;
+    }
+    [data-theme="dark"] .cell-ans.wrong { background: rgba(230,126,34,.25) !important; }
+    [data-theme="dark"] .cell-ans.wrong input { color: #ff8c69; }
+
+    /* ── Ranking ── */
+    .rank-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .rank-tab {
+      padding: 5px 12px; border: 2px solid var(--border);
+      border-radius: 20px; font-size: .8rem; font-weight: 700;
+      cursor: pointer; background: var(--surface); color: var(--sub); transition: all .2s;
+    }
+    .rank-tab.active { background: #6c5ce7; color: #fff; border-color: #6c5ce7; }
+    .rank-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    .rank-table th {
+      padding: 7px 10px; background: var(--surf2); color: var(--sub);
+      font-size: .72rem; letter-spacing: .05em;
+      border-bottom: 2px solid var(--border); text-align: left; white-space: nowrap;
+    }
+    .rank-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    .rank-table tr:last-child td { border-bottom: none; }
+    .r1 td:first-child::before { content: '🥇 '; }
+    .r2 td:first-child::before { content: '🥈 '; }
+    .r3 td:first-child::before { content: '🥉 '; }
+    .time-cell { font-weight: 700; color: #6c5ce7; font-variant-numeric: tabular-nums; }
+    .no-data { text-align: center; color: var(--sub); padding: 20px; font-size: .9rem; }
+
+    /* ── Responsive ── */
+    @media (max-width: 460px) {
+      .lv-grid { grid-template-columns: repeat(4,1fr); }
+      .lv-btn .lv-label { display: none; }
+      .timer-val { font-size: 1.9rem; }
+    }
+    @media (max-width: 360px) { header h1 { font-size: 1.1rem; } }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>100マス計算</h1>
+  <button class="dark-btn" id="darkBtn" onclick="toggleDark()">🌙</button>
+</header>
+
+<main>
+
+  <div class="card">
+    <div class="card-label">演算を選ぼう</div>
+    <div class="op-tabs" id="opTabs"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">難易度を選ぼう</div>
+    <div class="lv-grid" id="lvGrid"></div>
+  </div>
+
+  <div class="card">
+    <div class="timer-row">
+      <div class="timer-val idle" id="timerEl">0:00</div>
+      <div class="stats-block">
+        <div class="stat-item">
+          <span class="stat-label">目安タイム</span>
+          <span class="stat-val" id="benchEl">—</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">自己ベスト</span>
+          <span class="stat-val pv" id="pbEl">—</span>
+        </div>
+        <div class="stat-item" id="progressWrap" style="display:none">
+          <span class="stat-label">入力済み</span>
+          <span class="stat-val" id="progressEl">0 / 100</span>
+        </div>
+      </div>
+      <div class="ctrl-btns">
+        <button class="btn btn-start" id="startBtn" onclick="startGame()">スタート</button>
+        <button class="btn btn-check" id="checkBtn" onclick="checkAnswers()" disabled>採点</button>
+        <button class="btn btn-reset" onclick="resetGame()">リセット</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="result-banner" id="resultBanner">
+    <div class="result-score"  id="resultScore"></div>
+    <div class="result-detail" id="resultDetail"></div>
+    <div class="result-bench"  id="resultBench"></div>
+    <div class="rank-form" id="rankForm">
+      <input type="text" id="nameInput" placeholder="ニックネームを入力" maxlength="12">
+      <button class="btn-reg" id="regBtn" onclick="registerRanking()">登録！</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="hint-box" id="hintBox"></div>
+    <div class="grid-wrap">
+      <table id="grid">
+        <thead id="gridHead"></thead>
+        <tbody id="gridBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">ランキング（全国）</div>
+    <div class="rank-tabs" id="rankOpTabs"></div>
+    <div class="rank-tabs" id="rankLvTabs"></div>
+    <table class="rank-table">
+      <thead>
+        <tr><th>順位</th><th>ニックネーム</th><th>タイム</th><th>日付</th></tr>
+      </thead>
+      <tbody id="rankBody"></tbody>
+    </table>
+  </div>
+
+</main>
+
+<script>
+// ─── SUPABASE ────────────────────────────────────────────────
+const SUPABASE_URL     = 'https://hapgeniynxxamytyqeye.supabase.co';
+const SUPABASE_PUB_KEY = 'sb_publishable_vNBngJXrjSkuifmrZYW3ew_brOucLX-';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_PUB_KEY);
+
+// ─── CONFIG ──────────────────────────────────────────────────
+const LEVELS = [
+  { name:'Lv1', label:'小学校中学年', range:'1〜9',         min:1,    max:9    },
+  { name:'Lv2', label:'小学校高学年', range:'1〜19',        min:1,    max:19   },
+  { name:'Lv3', label:'中学生',       range:'11〜99',       min:11,   max:99   },
+  { name:'Lv4', label:'むずかしい',   range:'111〜999',     min:111,  max:999  },
+  { name:'Lv5', label:'超むずかしい', range:'1,111〜9,999', min:1111, max:9999 },
+];
+
+const OPS = [
+  { op:'+', label:'たし算', sym:'＋', maxLv:4 },
+  { op:'-', label:'ひき算', sym:'－', maxLv:4 },
+  { op:'*', label:'かけ算', sym:'×',  maxLv:2 },
+  { op:'/', label:'わり算', sym:'÷',  maxLv:2 },
+];
+
+const BENCH = {
+  '+': [180, 240, 360,  600,  900],
+  '-': [210, 300, 420,  720, 1080],
+  '*': [300, 480, 900,  null, null],
+  '/': [360, 600, 1080, null, null],
+};
+
+const CELL_W = [44, 52, 60, 72, 84];
+
+// ─── STATE ───────────────────────────────────────────────────
+const S = {
+  op:'+', lv:0,
+  rowNums:[], colNums:[], answers:[],
+  secs:0, ticker:null, started:false, done:false, lastSecs:0,
+  rankOp:'+', rankLv:0,
+};
+
+// ─── INIT ────────────────────────────────────────────────────
+function init() {
+  restoreTheme();
+  buildOpTabs();
+  buildLvButtons();
+  buildRankOpTabs();
+  buildRankLvTabs();
+  buildGrid();
+  lockGrid();
+  refreshStats();
+  renderRanking();
+}
+
+// ─── UNIQUE SAMPLE ───────────────────────────────────────────
+function uniqueSample(min, max, n) {
+  const range = max - min + 1;
+  const pool = Array.from({length: range}, (_, i) => i + min);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  if (range >= n) return pool.slice(0, n);
+  const result = [];
+  while (result.length < n) result.push(...pool);
+  return result.slice(0, n);
+}
+
+function randRange(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+// ─── OP TABS ─────────────────────────────────────────────────
+function buildOpTabs() {
+  const el = document.getElementById('opTabs');
+  OPS.forEach(({ op, sym }) => {
+    const btn = document.createElement('button');
+    btn.className = 'op-btn' + (op === S.op ? ' active' : '');
+    btn.dataset.op = op;
+    btn.textContent = sym;
+    btn.onclick = () => selectOp(op);
+    el.appendChild(btn);
+  });
+}
+
+function selectOp(op) {
+  if (S.started && !S.done) return;
+  S.op = op;
+  document.querySelectorAll('.op-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.op === op)
+  );
+  const maxLv = OPS.find(o => o.op === op).maxLv;
+  if (S.lv > maxLv) S.lv = maxLv;
+  updateLvButtons();
+  refreshStats();
+  updateHint();
+  buildGrid();
+  lockGrid();
+}
+
+// ─── LEVEL ───────────────────────────────────────────────────
+function buildLvButtons() {
+  const el = document.getElementById('lvGrid');
+  LEVELS.forEach((lv, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'lv-btn';
+    btn.dataset.i = i;
+    btn.innerHTML =
+      `<span class="lv-name">${lv.name}</span>` +
+      `<span class="lv-range">${lv.range}</span>` +
+      `<span class="lv-label">${lv.label}</span>`;
+    btn.onclick = () => {
+      if (btn.classList.contains('lv-off') || (S.started && !S.done)) return;
+      S.lv = i;
+      updateLvButtons();
+      refreshStats();
+      updateHint();
+      buildGrid();
+      lockGrid();
+    };
+    el.appendChild(btn);
+  });
+  updateLvButtons();
+}
+
+function updateLvButtons() {
+  const maxLv = OPS.find(o => o.op === S.op).maxLv;
+  document.querySelectorAll('.lv-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', i === S.lv);
+    btn.classList.toggle('lv-off', i > maxLv);
+    btn.title = i > maxLv ? 'たし算・ひき算のみ対応' : '';
+  });
+}
+
+// ─── PERSONAL BEST (localStorage) ────────────────────────────
+function pbKey(op, lv) { return `hm_pb_${op}_${lv}`; }
+
+function getPersonalBest(op, lv) {
+  const v = localStorage.getItem(pbKey(op, lv));
+  return v !== null ? parseInt(v, 10) : null;
+}
+
+function updatePersonalBest(op, lv, secs) {
+  const current = getPersonalBest(op, lv);
+  if (current === null || secs < current) {
+    localStorage.setItem(pbKey(op, lv), secs);
+  }
+}
+
+// ─── STATS ───────────────────────────────────────────────────
+function refreshStats() {
+  const b = BENCH[S.op][S.lv];
+  document.getElementById('benchEl').textContent = b ? fmt(b) : '—';
+  const pb = getPersonalBest(S.op, S.lv);
+  document.getElementById('pbEl').textContent = pb !== null ? fmt(pb) : '—';
+}
+
+function updateProgress() {
+  let filled = 0;
+  document.querySelectorAll('#gridBody .cell-ans input').forEach(inp => {
+    if (inp.value.trim() !== '') filled++;
+  });
+  const el = document.getElementById('progressEl');
+  el.textContent = `${filled} / 100`;
+  el.className = 'stat-val' + (filled === 100 ? ' full' : '');
+}
+
+// ─── HINT ────────────────────────────────────────────────────
+function updateHint() {
+  const box = document.getElementById('hintBox');
+  if (S.op === '/') {
+    box.textContent = 'わり算：列の数字（上）÷ 行の数字（左）の答えをマスに書こう！';
+    box.className = 'hint-box show';
+  } else if (S.op === '-' && S.lv >= 3) {
+    box.textContent = 'ひき算の答えはマイナスになることがあります。例：3−19 ＝ −16';
+    box.className = 'hint-box show';
+  } else {
+    box.className = 'hint-box';
+  }
+}
+
+// ─── GRID ────────────────────────────────────────────────────
+function calcAns(r, c) {
+  const rv = S.rowNums[r], cv = S.colNums[c];
+  if (S.op === '+') return rv + cv;
+  if (S.op === '-') return rv - cv;
+  if (S.op === '*') return rv * cv;
+  return cv / rv;
+}
+
+function roundAns(v) {
+  return S.op === '/' ? Math.round(v * 100) / 100 : v;
+}
+
+function fmtAns(v) {
+  if (S.op !== '/') return String(v);
+  return Number.isInteger(v) ? String(v) : v.toFixed(2);
+}
+
+const SYM = { '+':'＋', '-':'－', '*':'×', '/':'÷' };
+
+function buildGrid() {
+  S.answers = [];
+  const { min, max } = LEVELS[S.lv];
+  const divMin = Math.max(1, min);
+
+  if (S.op === '/') {
+    S.rowNums = uniqueSample(divMin, max, 10);
+    S.colNums = uniqueSample(divMin, max, 10);
+  } else {
+    S.rowNums = Array.from({length:10}, () => randRange(min, max));
+    S.colNums = Array.from({length:10}, () => randRange(min, max));
+  }
+
+  const thead = document.getElementById('gridHead');
+  const tbody = document.getElementById('gridBody');
+  thead.innerHTML = '';
+  tbody.innerHTML = '';
+  const cw = CELL_W[S.lv] + 'px';
+
+  const htr = document.createElement('tr');
+  const opTd = document.createElement('td');
+  opTd.className = 'th-op';
+  opTd.textContent = SYM[S.op];
+  htr.appendChild(opTd);
+  for (let c = 0; c < 10; c++) {
+    const td = document.createElement('td');
+    td.className = 'th-col';
+    td.style.minWidth = cw;
+    td.textContent = S.colNums[c];
+    htr.appendChild(td);
+  }
+  thead.appendChild(htr);
+
+  for (let r = 0; r < 10; r++) {
+    S.answers[r] = [];
+    const tr = document.createElement('tr');
+
+    const rh = document.createElement('td');
+    rh.className = 'th-row';
+    rh.style.minWidth = cw;
+    rh.textContent = S.rowNums[r];
+    tr.appendChild(rh);
+
+    for (let c = 0; c < 10; c++) {
+      S.answers[r][c] = roundAns(calcAns(r, c));
+
+      const td = document.createElement('td');
+      td.className = 'cell-ans locked';
+      td.dataset.r = r;
+      td.dataset.c = c;
+
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.autocomplete = 'off';
+      if (S.op === '/') {
+        inp.step = 'any';
+        inp.inputMode = 'decimal';
+      } else if (S.op === '-' && S.lv >= 3) {
+        inp.inputMode = 'text';
+      } else {
+        inp.inputMode = 'numeric';
+      }
+      inp.style.minWidth = cw;
+
+      inp.addEventListener('input', updateProgress);
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); nextFocus(r, c); }
+      });
+
+      td.appendChild(inp);
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+
+  updateHint();
+}
+
+function lockGrid() {
+  document.querySelectorAll('.cell-ans').forEach(td => {
+    td.classList.add('locked');
+    td.classList.remove('correct','wrong');
+    td.querySelector('input').value = '';
+  });
+}
+
+function unlockGrid() {
+  document.querySelectorAll('.cell-ans').forEach(td => {
+    td.classList.remove('locked','correct','wrong');
+    td.querySelector('input').value = '';
+  });
+}
+
+function nextFocus(r, c) {
+  let nr = r, nc = c + 1;
+  if (nc >= 10) { nc = 0; nr++; }
+  if (nr >= 10) { nr = 0; nc = 0; }
+  const inp = document.querySelector(`.cell-ans[data-r="${nr}"][data-c="${nc}"] input`);
+  if (inp) inp.focus();
+}
+
+// ─── TIMER ───────────────────────────────────────────────────
+function fmt(secs) {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m}:${String(s).padStart(2,'0')}`;
+}
+
+function stopTimer() { clearInterval(S.ticker); S.ticker = null; }
+function setTimerCls(cls) { document.getElementById('timerEl').className = 'timer-val ' + cls; }
+
+// ─── GAME ────────────────────────────────────────────────────
+function startGame() {
+  if (S.started && !S.done) return;
+  S.done = false; S.started = true; S.secs = 0;
+  document.getElementById('timerEl').textContent = '0:00';
+
+  buildGrid();
+  unlockGrid();
+  stopTimer();
+  setTimerCls('running');
+  S.ticker = setInterval(() => {
+    S.secs++;
+    document.getElementById('timerEl').textContent = fmt(S.secs);
+  }, 1000);
+
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('checkBtn').disabled = false;
+  document.getElementById('resultBanner').className = 'result-banner';
+  document.getElementById('progressWrap').style.display = '';
+  updateProgress();
+  document.querySelectorAll('.op-btn,.lv-btn').forEach(b => b.disabled = true);
+
+  setTimeout(() => {
+    const inp = document.querySelector('.cell-ans[data-r="0"][data-c="0"] input');
+    if (inp) inp.focus();
+  }, 60);
+}
+
+function checkAnswers() {
+  if (!S.started || S.done) return;
+  stopTimer();
+  S.done = true; S.lastSecs = S.secs;
+  setTimerCls('done');
+
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('checkBtn').disabled = true;
+  document.getElementById('progressWrap').style.display = 'none';
+  document.querySelectorAll('.op-btn,.lv-btn').forEach(b => b.disabled = false);
+  updateLvButtons();
+
+  let correct = 0;
+  document.querySelectorAll('.cell-ans').forEach(td => {
+    const r = +td.dataset.r, c = +td.dataset.c;
+    const inp = td.querySelector('input');
+    const expected = S.answers[r][c];
+    const raw = inp.value.trim();
+    const userVal = parseFloat(raw);
+    const userRounded = S.op === '/' ? Math.round(userVal * 100) / 100 : Number(raw);
+
+    if (raw !== '' && !isNaN(userVal) && userRounded === expected) {
+      td.classList.add('correct');
+      correct++;
+    } else {
+      td.classList.add('wrong');
+      const display = fmtAns(expected);
+      inp.value = raw !== '' && raw !== '-' ? `${raw} → ${display}` : display;
+    }
+  });
+
+  // 個人ベスト更新（全問正解時のみ）
+  if (correct === 100) updatePersonalBest(S.op, S.lv, S.lastSecs);
+  refreshStats();
+
+  showResult(correct);
+}
+
+function resetGame() {
+  stopTimer();
+  S.started = false; S.done = false; S.secs = 0;
+  document.getElementById('timerEl').textContent = '0:00';
+  setTimerCls('idle');
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('checkBtn').disabled = true;
+  document.getElementById('resultBanner').className = 'result-banner';
+  document.getElementById('progressWrap').style.display = 'none';
+  document.querySelectorAll('.op-btn,.lv-btn').forEach(b => b.disabled = false);
+  updateLvButtons();
+  buildGrid();
+  lockGrid();
+}
+
+// ─── RESULT ──────────────────────────────────────────────────
+function showResult(correct) {
+  const pct   = Math.round(correct / 100 * 100);
+  const bench = BENCH[S.op][S.lv];
+
+  const emoji = pct === 100 ? '🎉' : pct >= 90 ? '🌟' : pct >= 70 ? '😊' : pct >= 50 ? '😅' : '💪';
+  const msg   = pct === 100 ? '全問正解！すごい！！'
+              : pct >= 90   ? 'ほぼ完璧！すごい！'
+              : pct >= 70   ? 'よくできました！'
+              : pct >= 50   ? 'もう少し！'
+              :               'あきらめずに挑戦！';
+
+  document.getElementById('resultScore').textContent  = `${emoji} ${correct}/100問正解（${pct}%）`;
+  document.getElementById('resultDetail').textContent = `タイム：${fmt(S.lastSecs)}　${msg}`;
+
+  const benchEl = document.getElementById('resultBench');
+  if (bench) {
+    const diff = S.lastSecs - bench;
+    benchEl.textContent = diff <= 0
+      ? `目安（${fmt(bench)}）より ${fmt(Math.abs(diff))} 速い！`
+      : `目安（${fmt(bench)}）まで あと ${fmt(diff)}`;
+    benchEl.style.display = '';
+  } else {
+    benchEl.style.display = 'none';
+  }
+
+  // ランキング登録フォームは全問正解時のみ表示
+  const showForm = pct === 100;
+  document.getElementById('resultBanner').className =
+    'result-banner show' + (pct === 100 ? ' perfect' : '');
+  document.getElementById('rankForm').className = showForm ? 'rank-form show' : 'rank-form';
+  if (showForm) document.getElementById('nameInput').value = '';
+  document.getElementById('resultBanner').scrollIntoView({ behavior:'smooth', block:'center' });
+}
+
+// ─── SUPABASE RANKING ─────────────────────────────────────────
+async function fetchRankList(op, lv) {
+  const { data, error } = await sb
+    .from('rankings')
+    .select('name, secs, created_at')
+    .eq('op', op)
+    .eq('lv', lv)
+    .order('secs', { ascending: true })
+    .limit(10);
+  if (error) return [];
+  return data.map(r => ({
+    name: r.name,
+    secs: r.secs,
+    time: fmt(r.secs),
+    date: new Date(r.created_at).toLocaleDateString('ja-JP', { month:'numeric', day:'numeric' }),
+  }));
+}
+
+async function insertRanking(op, lv, name, secs) {
+  const { error } = await sb
+    .from('rankings')
+    .insert({ op, lv, name, secs });
+  return !error;
+}
+
+async function registerRanking() {
+  const name = document.getElementById('nameInput').value.trim();
+  if (!name) { document.getElementById('nameInput').focus(); return; }
+
+  const regBtn = document.getElementById('regBtn');
+  regBtn.disabled = true;
+  regBtn.textContent = '登録中...';
+
+  const ok = await insertRanking(S.op, S.lv, name, S.lastSecs);
+
+  regBtn.disabled = false;
+  regBtn.textContent = '登録！';
+
+  if (!ok) {
+    alert('登録に失敗しました。もう一度お試しください。');
+    return;
+  }
+
+  document.getElementById('rankForm').className = 'rank-form';
+  S.rankOp = S.op; S.rankLv = S.lv;
+  updateRankOpTabs(); updateRankLvTabs();
+  await renderRanking();
+  document.querySelector('.card:last-child').scrollIntoView({ behavior:'smooth' });
+}
+
+// ─── RANKING UI ──────────────────────────────────────────────
+function buildRankOpTabs() {
+  const el = document.getElementById('rankOpTabs');
+  OPS.forEach(({ op, label }) => {
+    const btn = document.createElement('button');
+    btn.className = 'rank-tab' + (op === S.rankOp ? ' active' : '');
+    btn.dataset.op = op;
+    btn.textContent = label;
+    btn.onclick = () => { S.rankOp = op; updateRankOpTabs(); renderRanking(); };
+    el.appendChild(btn);
+  });
+}
+function updateRankOpTabs() {
+  document.querySelectorAll('#rankOpTabs .rank-tab').forEach(b =>
+    b.classList.toggle('active', b.dataset.op === S.rankOp)
+  );
+}
+
+function buildRankLvTabs() {
+  const el = document.getElementById('rankLvTabs');
+  LEVELS.forEach((lv, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'rank-tab' + (i === S.rankLv ? ' active' : '');
+    btn.textContent = lv.name;
+    btn.onclick = () => { S.rankLv = i; updateRankLvTabs(); renderRanking(); };
+    el.appendChild(btn);
+  });
+}
+function updateRankLvTabs() {
+  document.querySelectorAll('#rankLvTabs .rank-tab').forEach((b, i) =>
+    b.classList.toggle('active', i === S.rankLv)
+  );
+}
+
+async function renderRanking() {
+  const tbody = document.getElementById('rankBody');
+  tbody.innerHTML = '<tr><td colspan="4" class="no-data">読み込み中...</td></tr>';
+
+  const list = await fetchRankList(S.rankOp, S.rankLv);
+  tbody.innerHTML = '';
+
+  if (!list.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 4; td.className = 'no-data';
+    td.textContent = 'まだ記録がありません。挑戦してみよう！';
+    tr.appendChild(td); tbody.appendChild(tr);
+    return;
+  }
+  const medals = ['r1','r2','r3'];
+  list.forEach((rec, i) => {
+    const tr = document.createElement('tr');
+    if (medals[i]) tr.className = medals[i];
+    tr.innerHTML =
+      `<td>${i+1}位</td><td>${esc(rec.name)}</td>` +
+      `<td class="time-cell">${rec.time}</td><td>${rec.date}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ─── DARK MODE ───────────────────────────────────────────────
+function toggleDark() {
+  const dark = document.documentElement.dataset.theme !== 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  localStorage.setItem('hm_theme', document.documentElement.dataset.theme);
+  document.getElementById('darkBtn').textContent = dark ? '☀️' : '🌙';
+}
+function restoreTheme() {
+  const t = localStorage.getItem('hm_theme');
+  if (t) {
+    document.documentElement.dataset.theme = t;
+    document.getElementById('darkBtn').textContent = t === 'dark' ? '☀️' : '🌙';
+  }
+}
+
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
